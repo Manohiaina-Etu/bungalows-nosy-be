@@ -5,6 +5,8 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\AnnulationService;
+use Bungalows\ReservationService;
 use Bungalows\Tarification;
 use Bungalows\ValidationDemande;
 
@@ -73,15 +75,64 @@ Flight::route('POST /devis', function (): void {
     page([
         'saisie' => $saisie,
         'jour' => $jour,
-        'resultat' => ['erreurs' => $erreurs, 'lignes' => $lignes, 'detail' => $detail, 'reservable' => false],
+        'resultat' => ['erreurs' => $erreurs, 'lignes' => $lignes, 'detail' => $detail, 'reservable' => $erreurs === []],
         'message' => $erreurs === []
             ? ['type' => 'ok', 'texte' => 'Demande acceptable.']
             : null,
     ]);
 });
 
-// À AJOUTER AU NIVEAU 3 (voir tp-etudiant.md) :
-//   POST /reserver       enregistre la réservation
-//   POST /annuler/@id    annule une réservation
+Flight::route('POST /reserver', function (): void {
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+
+    try {
+        $resultat = ReservationService::reserver(Base::ouvrir(), $saisie, $jour);
+        if ($resultat['erreurs'] !== []) {
+            page([
+                'saisie' => $saisie,
+                'jour' => $jour,
+                'resultat' => ['erreurs' => $resultat['erreurs'], 'lignes' => [], 'detail' => [], 'reservable' => false],
+            ]);
+            return;
+        }
+
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'ok', 'texte' => 'Réservation n°' . $resultat['id'] . ' confirmée. L’acompte a été enregistré comme versé.'],
+        ]);
+    } catch (Throwable $e) {
+        page([
+            'saisie' => $saisie,
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => 'La réservation n’a pas pu être enregistrée. Réessaie après avoir vérifié la disponibilité.'],
+        ]);
+    }
+});
+
+Flight::route('POST /annuler/@id', function (string $id): void {
+    $jour = jourDuFormulaire();
+
+    try {
+        $resultat = AnnulationService::annuler(Base::ouvrir(), (int) $id, $jour);
+        if ($resultat['erreurs'] !== []) {
+            page(['jour' => $jour, 'message' => ['type' => 'erreur', 'texte' => implode(' ', $resultat['erreurs'])]]);
+            return;
+        }
+
+        $ar = fn (int $montant): string => number_format($montant, 0, ',', ' ') . ' Ar';
+        page([
+            'jour' => $jour,
+            'message' => [
+                'type' => 'ok',
+                'texte' => 'Annulation enregistrée. Pénalité : ' . $ar($resultat['penalite'])
+                    . ' ; remboursement : ' . $ar($resultat['remboursement'])
+                    . ' ; reste dû : ' . $ar($resultat['reste_du']) . '.',
+            ],
+        ]);
+    } catch (Throwable $e) {
+        page(['jour' => $jour, 'message' => ['type' => 'erreur', 'texte' => 'L’annulation n’a pas pu être enregistrée.']]);
+    }
+});
 
 Flight::start();
