@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\Tarification;
 use Bungalows\ValidationDemande;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
@@ -59,11 +60,20 @@ Flight::route('POST /devis', function (): void {
     $db = Base::ouvrir();
     $validation = ValidationDemande::controler($db, $saisie, $jour);
     $erreurs = $validation['erreurs'];
+    $lignes = [];
+    $detail = [];
+
+    if ($erreurs === []) {
+        $devis = Tarification::calculer($db, $saisie, $validation['bungalow'], $jour);
+        $erreurs = $devis['erreurs'];
+        $lignes = $devis['lignes'];
+        $detail = $devis['detail'];
+    }
 
     page([
         'saisie' => $saisie,
         'jour' => $jour,
-        'resultat' => ['erreurs' => $erreurs, 'lignes' => [], 'detail' => [], 'reservable' => false],
+        'resultat' => ['erreurs' => $erreurs, 'lignes' => $lignes, 'detail' => $detail, 'reservable' => false],
         'message' => $erreurs === []
             ? ['type' => 'ok', 'texte' => 'Demande acceptable.']
             : null,

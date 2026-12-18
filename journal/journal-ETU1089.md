@@ -17,7 +17,8 @@ Messages de commit : une phrase courte en français, à l'infinitif ou au nom. E
 
 | N° | Date et heure | Niveau | Tâche réalisée | Hash du commit | Jeu d'essai vérifié | Remarque |
 |---|---|---|---|---|---|---|
-| 1 | 18/12/2026, 15:20 | 1 | Validation des demandes et disponibilité : R1 à R4, requête de chevauchement, branchement de `POST /devis` | À renseigner après le commit | `php -l` réussi sur les trois fichiers PHP ; cas fonctionnels du guide `TEST-NIVEAU-1.md` OK | Implémentation assistée par Codex ; relecture des codes générés et fonctionnalités bien testé. |
+| 1 | 18/12/2026, 15:20 | 1 | Validation des demandes et disponibilité : R1 à R4, requête de chevauchement, branchement de `POST /devis` | `fa2a2d6` | `php -l` réussi sur les trois fichiers PHP ; cas fonctionnels du guide `TEST-NIVEAU-1.md` OK | Implémentation assistée par Codex ; relecture des codes générés et fonctionnalités bien testé. |
+| 2 | 18/12/2026, vers 16:24 | 2 | Calcul des devis : séjour minimal, saisons, week-end, remises, taxe et acompte (R5 à R12) | À renseigner après le commit | `php -l` réussi sur `src/Tarification.php` et `public/index.php` ; scénarios de `TEST-NIVEAU-2.md` OK | Détail nuit par nuit et récapitulatif reliés à `POST /devis`. |
 
 ## Relectures croisées
 

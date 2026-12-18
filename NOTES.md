@@ -9,7 +9,7 @@
 | Niveau | Travail réalisé |
 |---|---|
 | 1 | Étudiant seul : validation des demandes et contrôle de disponibilité (implémentés) |
-| 2 | À réaliser |
+| 2 | Étudiant seul : séjour minimal et calcul des devis (implémentés) |
 | 3 | À réaliser |
 
 ## Architecture choisie
@@ -20,12 +20,13 @@
 | `src/Dates.php` | Valide les dates, calcule les écarts et énumère les nuits. |
 | `src/ValidationDemande.php` | Applique les contrôles du niveau 1 : dates, bungalow existant, adultes, capacité et durée maximale. Ne vérifie la disponibilité qu’après les autres contrôles. |
 | `src/Disponibilite.php` | Compte en une requête SQL les chevauchements avec les réservations confirmées et les fermetures. Accepte un identifiant de réservation à ignorer pour un usage ultérieur. |
-| `public/index.php` | Relie `POST /devis` aux contrôles et transmet le résultat à la vue. |
-| `app/views/accueil.php` | Affiche le formulaire, les refus ou le message d’acceptation et la liste des réservations. |
+| `src/Tarification.php` | Vérifie le séjour minimal et calcule les prix par nuit, remises, taxe et acompte avec des ariary entiers. Compte aussi les séjours terminés pour la fidélité. |
+| `public/index.php` | Relie `POST /devis` aux contrôles puis au calcul du devis et transmet le résultat à la vue. |
+| `app/views/accueil.php` | Affiche le formulaire, les refus, le récapitulatif, le détail des nuits et la liste des réservations. |
 
 ## Cas limites repérés
 
-Les scénarios sont rassemblés dans [TEST-NIVEAU-1.md](TEST-NIVEAU-1.md). À la rédaction de ces notes, les essais fonctionnels n’ont pas encore été exécutés ; les fichiers PHP passent la vérification de syntaxe `php -l`.
+Les scénarios du niveau 1 sont dans [TEST-NIVEAU-1.md](TEST-NIVEAU-1.md), ceux du niveau 2 dans [TEST-NIVEAU-2.md](TEST-NIVEAU-2.md). Les essais du niveau 1 sont consignés comme réussis dans le journal de bord. Les essais fonctionnels du niveau 2 restent à consigner ; les fichiers PHP passent la vérification de syntaxe `php -l`.
 
 | N° | Exigence | Cas limite | Décision prise | Comment vérifié |
 |---|---|---|---|---|
@@ -36,6 +37,12 @@ Les scénarios sont rassemblés dans [TEST-NIVEAU-1.md](TEST-NIVEAU-1.md). À la
 | 5 | R4 | Aucun adulte | Refuser même si le bungalow dispose de places suffisantes. | Cas 4 du guide ; à exécuter. |
 | 6 | R2 | Départ d’une réservation le même jour que l’arrivée suivante | Accepter les périodes qui se touchent sans nuit commune ; utiliser `arrivee_existante < depart_demandé` et `depart_existante > arrivee_demandée`. | Cas 9 à 15 du guide ; à exécuter. |
 | 7 | R2 | Fermeture ou réservation annulée | Les fermetures bloquent ; seules les réservations `CONFIRMEE` bloquent. | Cas de fermeture dans le guide ; statut annulé à vérifier quand le niveau 3 sera implémenté. |
+| 8 | R5, R6 | Nuits sur les bornes saisonnières et les vendredis/samedis | Le coefficient est déterminé par la date de chaque nuit ; la majoration du week-end se multiplie avec celui de saison. | Cas A1 à A3 de `TEST-NIVEAU-2.md` ; à exécuter. |
+| 9 | R7 | Séjour de 2 nuits comprenant une nuit haute saison, ou de 3 nuits à Noël | Exiger 3 nuits pour la haute saison et 5 nuits si une nuit est du 24 décembre au 1er janvier inclus. | Cas B1 à B3 du guide niveau 2 ; à exécuter. |
+| 10 | R8–R10 | Client fidèle ayant aussi droit à la remise longue durée ; séjour avec une nuit haute saison | N’appliquer que la remise admissible la plus forte ; la fidélité devient non applicable si une nuit est en haute saison. | Cas C2, C3 et C6 du guide niveau 2 ; à exécuter. |
+| 11 | R9 | Courriel en majuscules ou entouré d’espaces | Comparer le courriel après `TRIM` et sans distinction de casse. Seuls les séjours confirmés avec départ au plus tard à la date simulée comptent. | Variante de C4 avec `  FALY@EXEMPLE.MG  ` ; à exécuter. |
+| 12 | R11 | Séjour de plus de sept nuits ou présence d’enfants | Taxer les adultes seulement et plafonner le calcul aux sept premières nuits. | Cas D du guide niveau 2 ; à exécuter. |
+| 13 | R12 | Arrivée dans moins de sept jours | Exiger le net complet en acompte ; sinon arrondir 30 % du net au millier supérieur et plafonner au net. | Cas E du guide niveau 2 ; à exécuter. |
 
 ## Table de décision de l’annulation
 
