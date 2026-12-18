@@ -1,37 +1,63 @@
-# Notes du binôme
+# Notes du projet
 
-**Binôme :** Prénom NOM (A) et Prénom NOM (B)
-**Groupe / classe :**
+**Étudiant :** ANDRIANJAFIMAHALEO Manohiaina (`ETU1089`)<br>
+**Groupe / classe :** P18 / A<br>
+**Organisation :** travail individuel
 
 ## Répartition du travail
 
-| Niveau | Personne A | Personne B |
-|---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
+| Niveau | Travail réalisé |
+|---|---|
+| 1 | Étudiant seul : validation des demandes et contrôle de disponibilité (implémentés) |
+| 2 | À réaliser |
+| 3 | À réaliser |
 
 ## Architecture choisie
 
-Classes créées dans `src/` et rôle de chacune (une ligne par classe).
+| Fichier / classe | Rôle |
+|---|---|
+| `src/Base.php` | Ouvre la base SQLite et initialise le schéma et les données de démonstration. |
+| `src/Dates.php` | Valide les dates, calcule les écarts et énumère les nuits. |
+| `src/ValidationDemande.php` | Applique les contrôles du niveau 1 : dates, bungalow existant, adultes, capacité et durée maximale. Ne vérifie la disponibilité qu’après les autres contrôles. |
+| `src/Disponibilite.php` | Compte en une requête SQL les chevauchements avec les réservations confirmées et les fermetures. Accepte un identifiant de réservation à ignorer pour un usage ultérieur. |
+| `public/index.php` | Relie `POST /devis` aux contrôles et transmet le résultat à la vue. |
+| `app/views/accueil.php` | Affiche le formulaire, les refus ou le message d’acceptation et la liste des réservations. |
 
-## Cas limites repérés (au moins 5)
+## Cas limites repérés
+
+Les scénarios sont rassemblés dans [TEST-NIVEAU-1.md](TEST-NIVEAU-1.md). À la rédaction de ces notes, les essais fonctionnels n’ont pas encore été exécutés ; les fichiers PHP passent la vérification de syntaxe `php -l`.
 
 | N° | Exigence | Cas limite | Décision prise | Comment vérifié |
 |---|---|---|---|---|
-| 1 | | | | |
+| 1 | R1 | Date inexistante, par exemple le 30 février | Afficher le refus de date invalide seul et arrêter les autres contrôles. | Essai curl décrit dans le guide ; à exécuter. |
+| 2 | R1 | Arrivée le jour simulé ou la veille | Le jour même est accepté ; une arrivée antérieure est refusée. | Cas 7 et contrôles à compléter dans le guide ; à exécuter. |
+| 3 | R1, R4 | Départ égal à l’arrivée, puis séjour de 30 nuits et de 31 nuits | Le départ doit être strictement après l’arrivée ; 30 nuits sont permises, 31 refusées. | Cas 5 et 6 du guide ; à exécuter. |
+| 4 | R3 | Nombre impair d’enfants | Arrondir la moitié des enfants vers le haut : 1 enfant prend une place, 5 enfants en prennent 3. | Cas 1 à 3 du guide ; à exécuter. |
+| 5 | R4 | Aucun adulte | Refuser même si le bungalow dispose de places suffisantes. | Cas 4 du guide ; à exécuter. |
+| 6 | R2 | Départ d’une réservation le même jour que l’arrivée suivante | Accepter les périodes qui se touchent sans nuit commune ; utiliser `arrivee_existante < depart_demandé` et `depart_existante > arrivee_demandée`. | Cas 9 à 15 du guide ; à exécuter. |
+| 7 | R2 | Fermeture ou réservation annulée | Les fermetures bloquent ; seules les réservations `CONFIRMEE` bloquent. | Cas de fermeture dans le guide ; statut annulé à vérifier quand le niveau 3 sera implémenté. |
 
-## Table de décision de l'annulation
+## Table de décision de l’annulation
 
-| Jours avant l'arrivée | Hors haute saison | Haute saison |
-|---|---|---|
-| | | |
+Table déduite de l’énoncé pour préparer le niveau 3 ; la route d’annulation n’est pas encore implémentée.
+
+| Jours avant l’arrivée | Hors haute saison | Haute saison (nuit d’arrivée) |
+|---|---:|---:|
+| 14 ou plus | 0 % | 0 % à partir de 28 jours |
+| 7 à 13 | 30 % | 30 % de 14 à 27 jours |
+| 2 à 6 | 70 % | 70 % de 4 à 13 jours |
+| 0 ou 1, ou arrivée dépassée | 100 % | 100 % de 0 à 3 jours, ou arrivée dépassée |
 
 ## Réponses aux questions
 
-1. 
-2. 
+1. Pour deux séjours `[arrivée1, départ1)` et `[arrivée2, départ2)`, il y a chevauchement si et seulement si `arrivée1 < départ2` **et** `départ1 > arrivée2`. Le départ est exclu, ce qui permet une nouvelle arrivée le même jour.
+2. Un client quitte sa chambre le matin et le suivant arrive le même jour après le ménage. Ils n’occupent pas la chambre pendant la même nuit.
+3. « Non applicable » signifie qu’une remise est exclue par R9, par exemple à cause d’une nuit de haute saison. « Non cumulable » signifie que plusieurs remises peuvent être admissibles, mais qu’une seule — la plus élevée — est appliquée selon R10.
+4. La taxe ne porte que sur les sept premières nuits : `2 adultes × 7 nuits × 2 000 Ar = 28 000 Ar`. Les nuits suivantes ne sont pas taxées dans ce calcul.
+5. Les seuils sont doublés si la nuit d’arrivée est en haute saison. À 13 jours de l’arrivée, une annulation hors haute saison est dans la tranche 7–13 jours (30 %), tandis qu’une annulation pour une arrivée en haute saison est dans la tranche 4–13 jours (70 %).
+6. Un `DELETE` ferait perdre notamment l’identité du client et les dates du séjour, ainsi que les montants du net, de l’acompte et de la pénalité. La gérante ne pourrait plus consulter l’historique de l’annulation.
+7. Sans verrou, deux clients peuvent lire successivement « libre », puis chacun insérer une réservation avant que l’autre ait vu sa modification. `BEGIN IMMEDIATE` prend le verrou d’écriture dès le début de la transaction : les deux vérifications et insertions sont sérialisées, et la seconde demande constate la réservation ajoutée par la première.
 
-## Bogue le plus instructif
+## Bogue / point instructif
 
-Cinq lignes : le symptôme, la cause, la correction.
+Pendant l’écriture de la requête de disponibilité, le même paramètre nommé SQL avait d’abord été réutilisé deux fois dans la condition d’exclusion d’une réservation. Il a été remplacé par deux paramètres liés distincts afin d’éviter de dépendre du traitement des placeholders répétés par PDO/SQLite. Cette correction a été faite avant un essai fonctionnel ; le cas d’exclusion reste à vérifier lorsque la fonctionnalité de modification sera utilisée.
